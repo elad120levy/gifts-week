@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "BdayWeek",
+    "slug": "bday-week",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.bdayweek.gifts",
+      "infoPlist": {
+        "CFBundleDisplayName": "יום הולדת",
+        "CFBundleDevelopmentRegion": "he",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.bdayweek.gifts",
+      "adaptiveIcon": {
+        "backgroundColor": "#7B2CBF",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "plugins": [
+      "expo-font",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#7B2CBF"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ניהול המתנות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Secular+One&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root { --ink:#2A1035; --soft:#5B4466; --bg:#F4F1FA; --line:#E6DDF0; --purple:#7B2CBF; --yellow:#FFD23F; --pink:#FF4F8B; --green:#1E7A4C; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Heebo, system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--ink); color: #fff; padding: calc(env(safe-area-inset-top) + 20px) 18px 18px; display: flex; flex-direction: column; gap: 6px; }
+  header small { color: #D9C6E6; font-size: 13px; }
+  h1, h2 { font-family: 'Secular One', sans-serif; font-weight: 400; margin: 0; }
+  h1 { font-size: 26px; }
+  h2 { font-size: 19px; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: #fff; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  label { font-size: 13px; font-weight: 700; color: var(--soft); }
+  input, textarea, select { font: inherit; font-size: 16px; color: var(--ink); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; width: 100%; }
+  textarea { resize: vertical; line-height: 1.5; }
+  button { font: inherit; font-weight: 800; font-size: 15px; border: 0; border-radius: 22px; min-height: 44px; padding: 0 18px; cursor: pointer; }
+  .primary { background: var(--purple); color: #fff; }
+  .dark { background: var(--ink); color: #fff; }
+  .ghost { background: #F0EAF7; color: var(--ink); }
+  .danger { background: #FFE3EE; color: #B3005A; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill { align-self: flex-start; padding: 5px 12px; border-radius: 99px; background: #1F3D2E; color: #B9F18C; font-size: 13px; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .chip { min-height: 62px; border-radius: 12px; border: 2px solid var(--line); background: #fff; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.2; font-weight: 400; }
+  .chip b { font-size: 14px; }
+  .chip span { font-size: 11px; color: var(--soft); }
+  .chip em { font-style: normal; font-size: 10px; font-weight: 800; }
+  .chip.sel { border-color: var(--ink); }
+  .types { display: flex; gap: 6px; }
+  .types button { flex: 1; border-radius: 10px; background: #F0EAF7; color: var(--ink); }
+  .types button.on { background: var(--ink); color: #fff; }
+  .photo { width: 96px; height: 96px; border-radius: 48px; border: 4px solid var(--yellow); background: #9D4EDD center/cover no-repeat; flex: none; }
+  .media { width: 100%; border-radius: 14px; display: block; }
+  .warn { background: var(--yellow); border-radius: 16px; padding: 12px 14px; font-weight: 700; }
+  .muted { color: var(--soft); font-size: 13px; margin: 0; line-height: 1.5; }
+  .saved { color: var(--green); font-weight: 800; font-size: 14px; }
+  .err { color: #B3005A; font-weight: 700; font-size: 14px; }
+  .preview { border-radius: 20px; padding: 16px; }
+  .preview .inner { background: #fff; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .preview h3 { font-family: 'Secular One', sans-serif; font-weight: 400; color: var(--purple); font-size: 24px; margin: 0; }
+  .preview p { margin: 0; white-space: pre-line; line-height: 1.6; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <small>הצד שלך</small>
+  <h1>ניהול המתנות</h1>
+  <span id="status" class="pill hidden">מחובר</span>
+</header>
+
+<main id="login" class="hidden">
+  <div class="card">
+    <h2>כניסה</h2>
+    <p class="muted">כתובת הפרויקט והמפתח נשמרים בדפדפן הזה, אז ממלאים אותם רק פעם אחת.</p>
+    <label for="l-url">Project URL (מ-Supabase)</label>
+    <input id="l-url" dir="ltr" placeholder="https://xxxx.supabase.co">
+    <label for="l-key">Publishable / anon key</label>
+    <input id="l-key" dir="ltr">
+    <label for="l-email">מייל</label>
+    <input id="l-email" type="email" dir="ltr" autocomplete="username">
+    <label for="l-pass">סיסמה</label>
+    <input id="l-pass" type="password" dir="ltr" autocomplete="current-password">
+    <button class="primary" id="l-go">כניסה</button>
+    <p id="l-err" class="err"></p>
+  </div>
+</main>
+
+<main id="app" class="hidden">
+  <div id="test-on" class="warn hidden">
+    מצב בדיקה פעיל. באפליקציה שלה השעה עכשיו <span id="test-now"></span>.
+    <div class="row" style="margin-top:8px"><button class="dark" id="test-off">כיבוי מצב בדיקה</button></div>
+  </div>
+
+  <div class="card">
+    <h2>בחר מתנה לעריכה</h2>
+    <div class="grid" id="chips"></div>
+    <button class="ghost" id="add">+ מתנה חדשה</button>
+  </div>
+
+  <div class="card" id="editor">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="e-head"></h2>
+      <span id="e-saved" class="saved"></span>
+    </div>
+    <div class="types" id="types"></div>
+    <label for="e-kind">איפה היא מופיעה</label>
+    <select id="e-kind">
+      <option value="day">מתנה בשבוע (אריח של יום)</option>
+      <option value="bday">הפתעה ביום ההולדת (לפי שעה)</option>
+    </select>
+    <label for="e-when">מתי נפתחת (וגם מתי מגיעה ההתראה)</label>
+    <input id="e-when" type="datetime-local">
+    <label for="e-title">כותרת</label>
+    <input id="e-title">
+    <label for="e-body" id="e-body-label">הטקסט שהיא תקרא</label>
+    <textarea id="e-body" rows="5"></textarea>
+    <div id="riddle" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+      <label for="e-answer">התשובה הנכונה (לא משנה אותיות גדולות/קטנות ורווחים)</label>
+      <input id="e-answer">
+      <label for="e-reveal">מה נחשף אחרי תשובה נכונה</label>
+      <textarea id="e-reveal" rows="2"></textarea>
+    </div>
+    <label>תמונה (לא חובה)</label>
+    <img id="e-media" class="media hidden" alt="">
+    <div class="row">
+      <button class="ghost" id="e-upload">בחירת תמונה</button>
+      <button class="danger hidden" id="e-remove-media">הסרת התמונה</button>
+      <input type="file" id="e-file" accept="image/*" class="hidden">
+    </div>
+    <div class="row">
+      <button class="primary" id="e-save" style="flex:1">שמירה</button>
+      <button class="danger" id="e-delete">מחיקה</button>
+    </div>
+    <p id="e-err" class="err"></p>
+  </div>
+
+  <div class="card">
+    <h2>איך זה ייראה אצלה</h2>
+    <div class="preview" id="pv">
+      <div class="inner">
+        <h3 id="pv-title"></h3>
+        <img id="pv-media" class="media hidden" alt="">
+        <p id="pv-body"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>הגדרות</h2>
+    <div class="row">
+      <div class="photo" id="s-photo"></div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="ghost" id="s-photo-btn">התמונה שלה</button>
+        <input type="file" id="s-photo-file" accept="image/*" class="hidden">
+      </div>
+    </div>
+    <label for="s-name">השם שלה</label>
+    <input id="s-name">
+    <label for="s-first">מתי מתחיל השבוע (המתנה הראשונה)</label>
+    <input id="s-first" type="datetime-local">
+    <label for="s-bday">יום ההולדת (מתי האריח של יום ההולדת נפתח)</label>
+    <input id="s-bday" type="datetime-local">
+    <button class="primary" id="s-save">שמירת הגדרות</button>
+    <span id="s-saved" class="saved"></span>
+  </div>
+
+  <div class="card">
+    <h2>מצב בדיקה</h2>
+    <p class="muted">מזיז את השעון של האפליקציה שלה, כדי לבדוק על האייפון שלך איך הכל נראה ביום מסוים. אל תשכח לכבות לפני שמתקינים אצלה.</p>
+    <label for="t-when">להעמיד פנים שעכשיו</label>
+    <input id="t-when" type="datetime-local">
+    <button class="dark" id="t-go">הפעלת מצב בדיקה</button>
+  </div>
+
+  <div class="row" style="justify-content:center"><button class="ghost" id="logout">יציאה</button></div>
+</main>
+
+<script>
+const PAL = ['#FF4F8B','#FFD23F','#4CC9F0','#FF9F1C','#B9F18C','#C77DFF','#FF7EB3','#FFD23F','#4CC9F0','#FF9F1C','#FF4F8B','#B9F18C'];
+const TYPES = { note: 'פתק', riddle: 'חידה', hint: 'רמז', gift: 'מתנה' };
+const DAYS = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
+const $ = (id) => document.getElementById(id);
+let sb, gifts = [], settings = null, selId = null, draft = null;
+
+const pad = (n) => String(n).padStart(2, '0');
+const toLocal = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const fromLocal = (v) => v ? new Date(v).toISOString() : null;
+const short = (iso) => { const d = new Date(iso); return { date: d.getDate() + '.' + (d.getMonth() + 1), dow: DAYS[d.getDay()], time: pad(d.getHours()) + ':' + pad(d.getMinutes()) }; };
+const flash = (el, text) => { el.textContent = text; clearTimeout(el._t); el._t = setTimeout(() => (el.textContent = ''), 2500); };
+
+// ---------- כניסה ----------
+async function boot() {
+  const url = localStorage.getItem('sb.url'), key = localStorage.getItem('sb.key');
+  if (url && key) {
+    sb = supabase.createClient(url, key);
+    const { data } = await sb.auth.getSession();
+    if (data.session) return start();
+  }
+  $('l-url').value = url || ''; $('l-key').value = key || '';
+  $('login').classList.remove('hidden');
+}
+
+$('l-go').onclick = async () => {
+  $('l-err').textContent = '';
+  const url = $('l-url').value.trim().replace(/\/$/, ''), key = $('l-key').value.trim();
+  if (!url || !key) return ($('l-err').textContent = 'חסרים כתובת או מפתח');
+  localStorage.setItem('sb.url', url); localStorage.setItem('sb.key', key);
+  sb = supabase.createClient(url, key);
+  const { error } = await sb.auth.signInWithPassword({ email: $('l-email').value.trim(), password: $('l-pass').value });
+  if (error) return ($('l-err').textContent = 'הכניסה נכשלה: ' + error.message);
+  $('login').classList.add('hidden');
+  start();
+};
+
+$('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+// ---------- טעינה ----------
+async function start() {
+  const { data: ok } = await sb.rpc('is_admin');
+  if (!ok) {
+    $('login').classList.remove('hidden');
+    $('l-err').textContent = 'המייל הזה לא מוגדר כמנהל. בדוק את השורה ADMIN EMAIL בקובץ schema.sql.';
+    return;
+  }
+  $('app').classList.remove('hidden');
+  $('status').classList.remove('hidden');
+  await load();
+  setInterval(load, 30000);
+}
+
+async function load() {
+  const [g, s, n] = await Promise.all([
+    sb.from('gifts').select('*').order('unlock_at'),
+    sb.from('settings').select('*').eq('id', 1).single(),
+    sb.rpc('eff_now'),
+  ]);
+  if (g.error || s.error) { $('status').textContent = 'שגיאת חיבור'; return; }
+  gifts = g.data; settings = s.data;
+  $('status').textContent = 'מחובר · ' + gifts.filter((x) => x.opened_at).length + ' מתוך ' + gifts.length + ' נפתחו אצלה';
+  const testOn = !!settings.sim_offset;
+  $('test-on').classList.toggle('hidden', !testOn);
+  if (testOn && n.data) { const t = short(n.data); $('test-now').textContent = 'יום ' + t.dow + ' ' + t.date + ' ' + t.time; }
+  renderSettings();
+  if (!selId || !gifts.find((x) => x.id === selId)) select(gifts[0] ? gifts[0].id : null);
+  else renderChips();
+}
+
+// ---------- רשימת המתנות ----------
+function renderChips() {
+  const now = Date.now();
+  $('chips').innerHTML = '';
+  gifts.forEach((g, i) => {
+    const t = short(g.unlock_at);
+    const b = document.createElement('button');
+    b.className = 'chip' + (g.id === selId ? ' sel' : '');
+    if (g.id === selId) b.style.background = PAL[i % PAL.length];
+    const st = g.opened_at ? ['נפתחה ✓', '#1E7A4C'] : ['ממתינה', '#6B5470'];
+    b.innerHTML = '<b></b><span></span><em></em>';
+    b.querySelector('b').textContent = g.kind === 'day' ? t.date : t.time;
+    b.querySelector('span').textContent = g.kind === 'day' ? t.dow : 'יום הולדת';
+    const em = b.querySelector('em'); em.textContent = st[0]; em.style.color = g.id === selId ? '#2A1035' : st[1];
+    b.onclick = () => select(g.id);
+    $('chips').appendChild(b);
+  });
+}
+
+function select(id) {
+  selId = id;
+  const g = gifts.find((x) => x.id === id);
+  draft = g ? { ...g } : null;
+  $('editor').classList.toggle('hidden', !draft);
+  renderChips();
+  if (draft) fillEditor();
+}
+
+// ---------- עורך ----------
+function fillEditor() {
+  const t = short(draft.unlock_at);
+  $('e-head').textContent = draft.kind === 'day' ? 'יום ' + t.dow + ' ' + t.date + ' · ' + t.time : 'יום ההולדת · ' + t.time;
+  $('e-kind').value = draft.kind;
+  $('e-when').value = toLocal(draft.unlock_at);
+  $('e-title').value = draft.title || '';
+  $('e-body').value = draft.body || '';
+  $('e-answer').value = draft.answer || '';
+  $('e-reveal').value = draft.reveal || '';
+  renderTypes(); renderMedia(); renderPreview();
+  $('e-err').textContent = '';
+}
+
+function renderTypes() {
+  $('types').innerHTML = '';
+  Object.entries(TYPES).forEach(([k, l]) => {
+    const b = document.createElement('button');
+    b.textContent = l; b.className = draft.type === k ? 'on' : '';
+    b.onclick = () => { draft.type = k; renderTypes(); renderPreview(); };
+    $('types').appendChild(b);
+  });
+  const riddle = draft.type === 'riddle';
+  $('riddle').classList.toggle('hidden', !riddle);
+  $('e-body-label').textContent = riddle ? 'החידה' : 'הטקסט שהיא תקרא';
+}
+
+function renderMedia() {
+  const has = !!draft.media_url;
+  $('e-media').classList.toggle('hidden', !has);
+  if (has) $('e-media').src = draft.media_url;
+  $('e-remove-media').classList.toggle('hidden', !has);
+}
+
+function renderPreview() {
+  const i = gifts.findIndex((x) => x.id === draft.id);
+  $('pv').style.background = PAL[(i < 0 ? 0 : i) % PAL.length];
+  $('pv-title').textContent = draft.title || '(בלי כותרת)';
+  $('pv-body').textContent = draft.body || '';
+  $('pv-media').classList.toggle('hidden', !draft.media_url);
+  if (draft.media_url) $('pv-media').src = draft.media_url;
+}
+
+['e-title', 'e-body', 'e-answer', 'e-reveal'].forEach((id) => {
+  $(id).oninput = () => { draft[id.slice(2)] = $(id).value; renderPreview(); };
+});
+$('e-kind').onchange = () => (draft.kind = $('e-kind').value);
+$('e-when').onchange = () => (draft.unlock_at = fromLocal($('e-when').value));
+
+$('e-save').onclick = async () => {
+  $('e-err').textContent = '';
+  if (!draft.unlock_at) return ($('e-err').textContent = 'צריך לבחור מתי המתנה נפתחת');
+  if (draft.type === 'riddle' && !(draft.answer || '').trim()) return ($('e-err').textContent = 'לחידה צריך תשובה נכונה');
+  const row = { kind: draft.kind, unlock_at: draft.unlock_at, type: draft.type, title: draft.title || '', body: draft.body || '', media_url: draft.media_url || null, answer: draft.type === 'riddle' ? draft.answer : null, reveal: draft.type === 'riddle' ? draft.reveal : null };
+  const { error } = await sb.from('gifts').update(row).eq('id', draft.id);
+  if (error) return ($('e-err').textContent = 'השמירה נכשלה: ' + error.message);
+  flash($('e-saved'), 'נשמר ונשלח אליה ✓');
+  await load(); select(draft.id);
+};
+
+$('e-delete').onclick = async () => {
+  if (!confirm('למחוק את המתנה הזו? אי אפשר לבטל.')) return;
+  const { error } = await sb.from('gifts').delete().eq('id', draft.id);
+  if (error) return ($('e-err').textContent = error.message);
+  selId = null; await load();
+};
+
+$('add').onclick = async () => {
+  const last = gifts[gifts.length - 1];
+  const when = last ? new Date(new Date(last.unlock_at).getTime() + 3600e3).toISOString() : new Date().toISOString();
+  const { data, error } = await sb.from('gifts').insert({ kind: last ? last.kind : 'day', unlock_at: when, type: 'note', title: 'מתנה חדשה', body: '' }).select().single();
+  if (error) return alert(error.message);
+  await load(); select(data.id);
+};
+
+// ---------- תמונות ----------
+async function shrink(file, max = 1600) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.86));
+}
+async function upload(file) {
+  const blob = await shrink(file);
+  const path = crypto.randomUUID() + '.jpg';
+  const { error } = await sb.storage.from('media').upload(path, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+}
+
+$('e-upload').onclick = () => $('e-file').click();
+$('e-file').onchange = async () => {
+  const f = $('e-file').files[0]; if (!f) return;
+  $('e-err').textContent = 'מעלה...';
+  try { draft.media_url = await upload(f); $('e-err').textContent = 'התמונה עלתה. לחץ שמירה.'; renderMedia(); renderPreview(); }
+  catch (e) { $('e-err').textContent = 'ההעלאה נכשלה: ' + e.message; }
+  $('e-file').value = '';
+};
+$('e-remove-media').onclick = () => { draft.media_url = null; renderMedia(); renderPreview(); };
+
+// ---------- הגדרות ----------
+function renderSettings() {
+  if (document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('s-')) return;
+  $('s-name').value = settings.her_name || '';
+  $('s-first').value = toLocal(settings.first_unlock);
+  $('s-bday').value = toLocal(settings.birthday_at);
+  $('s-photo').style.backgroundImage = settings.photo_url ? 'url("' + settings.photo_url + '")' : '';
+}
+$('s-photo-btn').onclick = () => $('s-photo-file').click();
+$('s-photo-file').onchange = async () => {
+  const f = $('s-photo-file').files[0]; if (!f) return;
+  try {
+    const url = await upload(f);
+    const { error } = await sb.from('settings').update({ photo_url: url }).eq('id', 1);
+    if (error) throw error;
+    flash($('s-saved'), 'התמונה נשמרה ✓'); await load();
+  } catch (e) { alert('ההעלאה נכשלה: ' + e.message); }
+  $('s-photo-file').value = '';
+};
+$('s-save').onclick = async () => {
+  const { error } = await sb.from('settings').update({ her_name: $('s-name').value.trim(), first_unlock: fromLocal($('s-first').value), birthday_at: fromLocal($('s-bday').value), updated_at: new Date().toISOString() }).eq('id', 1);
+  if (error) return alert(error.message);
+  flash($('s-saved'), 'נשמר ✓'); await load();
+};
+
+// ---------- מצב בדיקה ----------
+$('t-go').onclick = async () => {
+  if (!$('t-when').value) return alert('בחר תאריך ושעה');
+  const secs = Math.round((new Date($('t-when').value).getTime() - Date.now()) / 1000);
+  const { error } = await sb.from('settings').update({ sim_offset: secs + ' seconds' }).eq('id', 1);
+  if (error) return alert(error.message);
+  await load();
+};
+$('test-off').onclick = async () => {
+  const { error } = await sb.from('settings').update({ sim_offset: null }).eq('id', 1);
+  if (error) return alert(error.message);
+  await load();
+};
+
+boot();
+</script>
+</body>
+</html>
