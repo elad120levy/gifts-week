@@ -1,0 +1,8 @@
+node_modules/
+app/ios/
+app/android/
+app/build/
+app/.expo/
+app/dist/
+*.ipa
+.DS_Store
