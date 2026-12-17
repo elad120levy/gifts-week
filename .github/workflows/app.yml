@@ -1,0 +1,103 @@
+# קובץ הגדרה אחד: פותח את BdayWeek-code.zip שבמאגר,
+# מעלה את דף הניהול ל-GitHub Pages, ובונה את האפליקציה לאייפון.
+#
+# דף הניהול: עולה לבד בכל שינוי, וגם בהרצה ידנית.
+# האפליקציה לאייפון: נבנית רק בהרצה ידנית (Actions → Gifts app → Run workflow).
+name: Gifts app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: gifts-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -q -o BdayWeek-code.zip -d project
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: project/admin
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  ios:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -q -o BdayWeek-code.zip -d project
+
+      - name: Check secrets
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Missing SUPABASE_URL or SUPABASE_ANON_KEY in Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        working-directory: project/app
+        run: npm ci
+
+      - name: Generate iOS project
+        working-directory: project/app
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Install pods
+        working-directory: project/app/ios
+        run: pod install
+
+      - name: Build (unsigned)
+        working-directory: project/app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/BdayWeek.xcworkspace \
+            -scheme BdayWeek \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 200
+
+      - name: Package .ipa
+        working-directory: project/app
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          echo "Built: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry BdayWeek.ipa Payload
+          ls -lh BdayWeek.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BdayWeek-ipa
+          path: project/app/BdayWeek.ipa
+          retention-days: 30
